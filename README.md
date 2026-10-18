@@ -15,7 +15,7 @@ It was built to speed up **data migrations into D365** — instead of opening an
 
 ## Features
 
-- **Metadata-driven.** Parses `AxDataEntityView` and `AxTable` XML from `PackagesLocalDirectory` — no running AOS, database, or Visual Studio required.
+- **Metadata-driven.** Parses `AxDataEntityView` and `AxTable` XML from `PackagesLocalDirectory` — no running AOS, database, or Visual Studio required. The reading itself comes from the [`D365KnowledgeBase.Metadata`](https://www.nuget.org/packages/D365KnowledgeBase.Metadata) package.
 - **Search** by entity name, root datasource table, or any datasource table (three dropdowns).
 - **VS-style entity tree** showing the datasource hierarchy and the fields.
 - **Generated `SELECT`** with:
@@ -109,12 +109,18 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 ```
 D365EntitySqlGenerator/
-├─ Models/       metadata POCOs (entity, datasource tree, table, fields, relations)
-├─ Services/     parsers (entity, table), metadata index, relation & editability resolvers, SQL generator
+├─ Models/       the search index entry
+├─ Services/     metadata index + search cache, join & editability resolvers, SQL generator
 ├─ ViewModels/   MVVM (main view model, tree nodes)
 ├─ Views/        MainWindow, SQL highlighter
 └─ Themes/       dark theme resource dictionary
 ```
+
+The metadata model and its reading — `AxTable` and `AxDataEntityView` parsers, the name → file index, the lookup that
+finds the table relation behind a named join — come from the NuGet packages
+[`D365KnowledgeBase.Metadata`](https://www.nuget.org/packages/D365KnowledgeBase.Metadata) and
+[`D365KnowledgeBase.Devbox`](https://www.nuget.org/packages/D365KnowledgeBase.Devbox). This tool keeps what it does with them:
+the search index, the SQL, the `RDD_` editability rules.
 
 ## Limitations / notes
 

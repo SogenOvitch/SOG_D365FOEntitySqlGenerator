@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using D365EntitySqlGenerator.Models;
 using D365EntitySqlGenerator.Services;
+using D365KnowledgeBase.Metadata;
 
 namespace D365EntitySqlGenerator.ViewModels;
 
@@ -16,7 +17,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly AppSettings _settings;
 
     private MetadataIndex? _index;
-    private MetadataService? _meta;
+    private EntityLoader? _meta;
     private SqlGenerator? _sql;
     private CancellationTokenSource? _indexCts;
 
@@ -168,9 +169,9 @@ public sealed class MainViewModel : ObservableObject
             Application.Current.Dispatcher.Invoke(() =>
             {
                 _index = index;
-                _meta = new MetadataService(index);
+                _meta = new EntityLoader(index.Elements!);
                 _sql = new SqlGenerator(_meta);
-                StatusText = $"{index.EntityFiles.Count:N0} entities, {index.TableFiles.Count:N0} tables found.";
+                StatusText = $"{index.EntityCount:N0} entities, {index.TableCount:N0} tables found.";
                 if (hadCache) StatusText += "  Search index loaded from cache.";
                 else StartIndexing(force: false);
                 RefreshResults();
@@ -224,7 +225,7 @@ public sealed class MainViewModel : ObservableObject
 
         var source = _index.Entities.Count > 0
             ? _index.Entities
-            : _index.EntityFiles.Select(kv => new EntityIndexEntry { EntityName = kv.Key, FilePath = kv.Value });
+            : _index.EntitiesWithoutDataSources();
         var list = source.ToList();
 
         Fill(ByNameResults, list.Where(e =>
@@ -253,7 +254,7 @@ public sealed class MainViewModel : ObservableObject
             var path = entry.FilePath.Length > 0 ? entry.FilePath : _index!.EntityFile(entry.EntityName);
             if (path == null) return;
 
-            _currentEntity = _meta.LoadEntityFromFile(path);
+            _currentEntity = _meta.LoadFile(path);
             _disabledExplicit.Clear();
             SelectedEntityName = _currentEntity.Name;
             BuildTree(_currentEntity);
@@ -402,7 +403,7 @@ public sealed class MainViewModel : ObservableObject
         if (node.IsChecked)
         {
             // Re-enable this datasource and its whole subtree.
-            foreach (var name in Descendants(node.DataSource))
+            foreach (var name in node.DataSource.SelfAndDescendants().Select(d => d.Name))
                 _disabledExplicit.Remove(name);
         }
         else
@@ -445,14 +446,6 @@ public sealed class MainViewModel : ObservableObject
             if (n.DataSource != null && IsEffectivelyDisabled(n.DataSource))
                 set.Add(n.DataSource.Name);
         return set;
-    }
-
-    private static IEnumerable<string> Descendants(EntityDataSourceInfo ds)
-    {
-        yield return ds.Name;
-        foreach (var c in ds.Children)
-            foreach (var n in Descendants(c))
-                yield return n;
     }
 
     private void CollectAllNodes(IEnumerable<TreeNodeViewModel> nodes)

@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
-using D365EntitySqlGenerator.Models;
+using D365KnowledgeBase.Metadata;
 
 namespace D365EntitySqlGenerator.ViewModels;
 

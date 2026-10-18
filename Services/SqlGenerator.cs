@@ -1,5 +1,5 @@
 using System.Text;
-using D365EntitySqlGenerator.Models;
+using D365KnowledgeBase.Metadata;
 
 namespace D365EntitySqlGenerator.Services;
 
@@ -9,14 +9,14 @@ public sealed class SqlGenerator
     private const string DateParam = "@DateExecution";
     private const string Ind = "    ";      // one indent level
 
-    private readonly MetadataService _meta;
+    private readonly EntityLoader _meta;
     private readonly RelationResolver _relations = new();
     private readonly EditabilityResolver _editability;
 
     // Datasource names the user has switched off in the tree (their fields & joins are omitted).
     private IReadOnlySet<string> _disabled = new HashSet<string>();
 
-    public SqlGenerator(MetadataService meta)
+    public SqlGenerator(EntityLoader meta)
     {
         _meta = meta;
         _editability = new EditabilityResolver(meta);
@@ -76,11 +76,11 @@ public sealed class SqlGenerator
         // Assemble groups in datasource tree order, each with its indentation.
         var groups = new List<(int indentLevels, string? banner, List<string> lines)>();
         if (root != null)
-            foreach (var ds in PreOrder(root))
+            foreach (var ds in root.SelfAndDescendants())
             {
                 if (_disabled.Contains(ds.Name)) continue;
                 if (byDataSource.TryGetValue(ds.Name, out var lines) && lines.Count > 0)
-                    groups.Add((Depth(ds) + 1, null, lines));
+                    groups.Add((ds.Depth + 1, null, lines));
             }
         if (computed.Count > 0)
             groups.Add((1, "-- ---- computed / view-method fields (no physical source) ----", computed));
@@ -200,23 +200,6 @@ public sealed class SqlGenerator
         }
     }
 
-    /// <summary>Datasource tree in pre-order (root first, then each child's subtree).</summary>
-    private static IEnumerable<EntityDataSourceInfo> PreOrder(EntityDataSourceInfo ds)
-    {
-        yield return ds;
-        foreach (var child in ds.Children)
-            foreach (var d in PreOrder(child))
-                yield return d;
-    }
-
-    /// <summary>Depth of a datasource in the tree (root = 0).</summary>
-    private static int Depth(EntityDataSourceInfo ds)
-    {
-        int depth = 0;
-        for (var p = ds.Parent; p != null; p = p.Parent) depth++;
-        return depth;
-    }
-
     private void WriteJoin(StringBuilder sb, EntityDataSourceInfo ds, string rootAlias, int level)
     {
         if (_disabled.Contains(ds.Name)) return;   // skip this datasource and its whole subtree
@@ -235,7 +218,7 @@ public sealed class SqlGenerator
         var conditions = new List<string>(res.Conditions);
 
         // DataAreaId linkage for company-specific backing tables.
-        if (ds.Table_ is { HasDataAreaId: true } && rootAlias.Length > 0)
+        if (ds.ResolvedTable is { HasDataAreaId: true } && rootAlias.Length > 0)
             conditions.Add($"{ds.Name}.DataAreaId = {rootAlias}.DataAreaId");
 
         // Datasource ranges (EmploymentType = 'Employee', …) and date-effectivity filter.
@@ -265,7 +248,7 @@ public sealed class SqlGenerator
     private void WriteWhere(StringBuilder sb, EntityInfo entity, EntityDataSourceInfo? root, string rootAlias)
     {
         var conditions = new List<string>();
-        if (root?.Table_ is { HasDataAreaId: true } && rootAlias.Length > 0)
+        if (root?.ResolvedTable is { HasDataAreaId: true } && rootAlias.Length > 0)
             conditions.Add($"{rootAlias}.DataAreaId = {CompanyParam}");
 
         var notes = new List<string>();

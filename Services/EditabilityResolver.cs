@@ -1,4 +1,4 @@
-using D365EntitySqlGenerator.Models;
+using D365KnowledgeBase.Metadata;
 
 namespace D365EntitySqlGenerator.Services;
 
@@ -21,9 +21,9 @@ public sealed class EditabilityResult
 /// </summary>
 public sealed class EditabilityResolver
 {
-    private readonly MetadataService _meta;
+    private readonly EntityLoader _meta;
 
-    public EditabilityResolver(MetadataService meta) => _meta = meta;
+    public EditabilityResolver(EntityLoader meta) => _meta = meta;
 
     public EditabilityResult Evaluate(
         EntityInfo entity, EntityFieldInfo field, EntityDataSourceInfo? ds, TableInfo? stagingTable)
@@ -55,13 +55,13 @@ public sealed class EditabilityResolver
         {
             r.Notes.Add("nested entity");
         }
-        else if (ds?.Table_ != null && field.DataField.Length > 0)
+        else if (ds?.ResolvedTable != null && field.DataField.Length > 0)
         {
-            var tf = ds.Table_.FindField(field.DataField);
+            var tf = ds.ResolvedTable.FindField(field.DataField);
             if (tf == null)
                 r.Notes.Add("target field not found");
             else if (!tf.AllowEditOnCreate)
-                r.Reasons.Add($"{ds.Table_.Name} field not editable on create");
+                r.Reasons.Add($"{ds.ResolvedTable.Name} field not editable on create");
         }
 
         r.Rdd = r.Reasons.Count > 0;
