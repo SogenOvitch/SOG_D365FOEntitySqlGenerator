@@ -315,7 +315,7 @@ public sealed class SqlGenerator
     private static string JoinKeyword(string joinMode) => joinMode switch
     {
         "InnerJoin" => "INNER JOIN",
-        "OuterJoin" => "LEFT OUTER JOIN",
+        "OuterJoin" => "LEFT JOIN",
         "ExistsJoin" => "INNER JOIN /* ExistsJoin */",
         "NoExistsJoin" => "LEFT OUTER JOIN /* NotExistsJoin → filter IS NULL */",
         "" => "INNER JOIN",

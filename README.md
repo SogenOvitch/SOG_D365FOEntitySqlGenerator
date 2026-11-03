@@ -21,7 +21,7 @@ It was built to speed up **data migrations into D365** — instead of opening an
 - **Entity label.** The entity node and the SQL header (`-- Label   :`) show the entity's label reference and its en-US text, e.g. `CustCustomerV3Entity (@AccountsReceivable:CustCustomerV3EntityLabel = Customers V3)`, legacy ids (`@SYS4006424`) included. A label that is plain text is shown as is, a reference missing from its label file as `= <label not found>`. Resolution comes from the [`D365KnowledgeBase.Labels`](https://www.nuget.org/packages/D365KnowledgeBase.Labels) package.
 - **Generated `SELECT`** with:
   - Datasource **aliases = entity datasource names** (so multiple datasources over the same table stay distinct).
-  - **Joins** resolved from the entity query — explicit field pairs, named table relations, and `RelatedTableRole` matches; `JoinMode` mapped to `INNER` / `LEFT OUTER JOIN`.
+  - **Joins** resolved from the entity query — explicit field pairs, named table relations, and `RelatedTableRole` matches; `JoinMode` mapped to `INNER JOIN` / `LEFT JOIN`.
   - **`DataAreaId`** woven into joins and the root `WHERE` for company-specific tables (`SaveDataPerCompany`), skipped for global tables.
   - **Datasource ranges** (e.g. `EmploymentType = 'Employee'`) added to the relevant `ON` / `WHERE`.
   - **Date-effectivity**: `ApplyDateFilter` datasources get `@DateExecution BETWEEN ValidFrom AND ValidTo`.
