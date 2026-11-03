@@ -18,6 +18,7 @@ It was built to speed up **data migrations into D365** — instead of opening an
 - **Metadata-driven.** Parses `AxDataEntityView` and `AxTable` XML from `PackagesLocalDirectory` — no running AOS, database, or Visual Studio required. The reading itself comes from the [`D365KnowledgeBase.Metadata`](https://www.nuget.org/packages/D365KnowledgeBase.Metadata) package.
 - **Search** by entity name, root datasource table, or any datasource table (three dropdowns).
 - **VS-style entity tree** showing the datasource hierarchy and the fields.
+- **Entity label.** The entity node and the SQL header (`-- Label   :`) show the entity's label reference and its en-US text, e.g. `CustCustomerV3Entity (@AccountsReceivable:CustCustomerV3EntityLabel = Customers V3)`, legacy ids (`@SYS4006424`) included. A label that is plain text is shown as is, a reference missing from its label file as `= <label not found>`. Resolution comes from the [`D365KnowledgeBase.Labels`](https://www.nuget.org/packages/D365KnowledgeBase.Labels) package.
 - **Generated `SELECT`** with:
   - Datasource **aliases = entity datasource names** (so multiple datasources over the same table stay distinct).
   - **Joins** resolved from the entity query — explicit field pairs, named table relations, and `RelatedTableRole` matches; `JoinMode` mapped to `INNER` / `LEFT OUTER JOIN`.
@@ -104,23 +105,25 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 - `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory`.
 - `%AppData%\D365EntitySqlGenerator\index-cache.json` — the cached datasource search index (keyed to the packages path; use **Re-index** to rebuild it).
+- `%AppData%\D365EntitySqlGenerator\label-cache.json` — which en-US label file each label file id points to, so the scan of every label file descriptor (a few seconds) only runs once. Keyed to the packages path; **Re-index** rebuilds it too. Label texts themselves are read fresh from the label files at each launch.
 
 ## Project layout
 
 ```
 D365EntitySqlGenerator/
 ├─ Models/       the search index entry
-├─ Services/     metadata index + search cache, join & editability resolvers, SQL generator
+├─ Services/     metadata index + search cache, label cache, join & editability resolvers, SQL generator
 ├─ ViewModels/   MVVM (main view model, tree nodes)
 ├─ Views/        MainWindow, SQL highlighter
 └─ Themes/       dark theme resource dictionary
 ```
 
 The metadata model and its reading — `AxTable` and `AxDataEntityView` parsers, the name → file index, the lookup that
-finds the table relation behind a named join — come from the NuGet packages
-[`D365KnowledgeBase.Metadata`](https://www.nuget.org/packages/D365KnowledgeBase.Metadata) and
+finds the table relation behind a named join, the label text of a reference — come from the NuGet packages
+[`D365KnowledgeBase.Metadata`](https://www.nuget.org/packages/D365KnowledgeBase.Metadata),
+[`D365KnowledgeBase.Labels`](https://www.nuget.org/packages/D365KnowledgeBase.Labels) and
 [`D365KnowledgeBase.Devbox`](https://www.nuget.org/packages/D365KnowledgeBase.Devbox). This tool keeps what it does with them:
-the search index, the SQL, the `RDD_` editability rules.
+the search index, the caches, the SQL, the `RDD_` editability rules, how a label is displayed.
 
 ## Limitations / notes
 

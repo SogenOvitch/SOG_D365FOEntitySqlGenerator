@@ -11,7 +11,11 @@ public sealed class TreeNodeViewModel : ObservableObject
     public static readonly Brush Red = Frozen(Color.FromRgb(0xE0, 0x52, 0x52));
     public static readonly Brush Accent = Frozen(Color.FromRgb(0x4E, 0xC9, 0xB0)); // teal, VS-ish
 
-    public string Text { get; init; } = "";
+    // Settable after creation: the entity node gets its label text once the label index is ready, without
+    // rebuilding the tree (which would reset the data source checkboxes and the expanded nodes).
+    private string _text = "";
+    public string Text { get => _text; set => Set(ref _text, value); }
+
     public Brush Foreground { get; init; } = Normal;
     public string? ToolTip { get; init; }
 

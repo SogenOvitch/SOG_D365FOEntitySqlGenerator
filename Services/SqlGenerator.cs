@@ -22,12 +22,13 @@ public sealed class SqlGenerator
         _editability = new EditabilityResolver(meta);
     }
 
-    public string Generate(EntityInfo entity, IReadOnlySet<string>? disabledDataSources = null)
+    /// <param name="label">The entity's label as shown (see <see cref="EntityLabels.Describe"/>); null = none.</param>
+    public string Generate(EntityInfo entity, IReadOnlySet<string>? disabledDataSources = null, string? label = null)
     {
         _disabled = disabledDataSources ?? new HashSet<string>();
 
         var header = new StringBuilder();
-        WriteHeader(header, entity);
+        WriteHeader(header, entity, label);
 
         var sb = new StringBuilder();
         var root = entity.RootDataSource;
@@ -169,10 +170,11 @@ public sealed class SqlGenerator
 
     // -------------------------------------------------------------------------------------------
 
-    private static void WriteHeader(StringBuilder sb, EntityInfo entity)
+    private static void WriteHeader(StringBuilder sb, EntityInfo entity, string? label)
     {
         sb.AppendLine("-- ============================================================================");
         sb.AppendLine($"-- Entity  : {entity.Name}");
+        sb.AppendLine($"-- Label   : {label ?? "<none>"}");
         sb.AppendLine($"-- Root DS : {entity.RootDataSource?.Table} (alias {entity.RootDataSource?.Name})");
         sb.AppendLine(entity.DataManagementEnabled
             ? $"-- Staging : {entity.StagingTable}"

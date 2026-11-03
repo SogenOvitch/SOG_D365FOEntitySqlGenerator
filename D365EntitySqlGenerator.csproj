@@ -12,9 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Where metadata lives (Devbox) and how tables and entities read (Metadata). -->
+    <!-- Where metadata lives (Devbox), how tables and entities read (Metadata), and label texts (Labels). -->
     <PackageReference Include="D365KnowledgeBase.Devbox" Version="1.0.0" />
-    <PackageReference Include="D365KnowledgeBase.Metadata" Version="1.0.0" />
+    <PackageReference Include="D365KnowledgeBase.Labels" Version="1.1.0" />
+    <PackageReference Include="D365KnowledgeBase.Metadata" Version="1.1.0" />
   </ItemGroup>
 
 </Project>

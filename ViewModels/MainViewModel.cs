@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using D365EntitySqlGenerator.Models;
 using D365EntitySqlGenerator.Services;
+using D365KnowledgeBase.Labels;
 using D365KnowledgeBase.Metadata;
 
 namespace D365EntitySqlGenerator.ViewModels;
@@ -21,6 +22,11 @@ public sealed class MainViewModel : ObservableObject
     private SqlGenerator? _sql;
     private CancellationTokenSource? _indexCts;
 
+    // en-US label texts. Null until the label-file map is loaded from cache or scanned; meanwhile an entity shows
+    // its label reference alone.
+    private LabelResolver? _labels;
+    private CancellationTokenSource? _labelCts;
+
     private EntityInfo? _currentEntity;
     private readonly HashSet<string> _disabledExplicit = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TreeNodeViewModel> _dsNodes = new();
@@ -31,7 +37,11 @@ public sealed class MainViewModel : ObservableObject
     {
         _settings = _settingsStore.Load();
         BrowseFolderCommand = new RelayCommand(BrowseFolder);
-        RefreshIndexCommand = new RelayCommand(() => StartIndexing(force: true), () => _index != null);
+        RefreshIndexCommand = new RelayCommand(() =>
+        {
+            StartIndexing(force: true);
+            StartLabelScan();
+        }, () => _index != null);
         CopySqlCommand = new RelayCommand(CopySql, () => HasSql);
         SaveSqlCommand = new RelayCommand(SaveSql, () => HasSql);
         ExpandAllCommand = new RelayCommand(() => SetAllExpanded(true), () => _allNodes.Count > 0);
@@ -161,11 +171,15 @@ public sealed class MainViewModel : ObservableObject
         Tree.Clear();
         GeneratedSql = "";
 
+        _labelCts?.Cancel();
+        _labels = null;
+
         var index = new MetadataIndex(PackagesDirectory);
         Task.Run(() =>
         {
             index.BuildFileMaps();
             var hadCache = index.TryLoadCache();
+            var labels = EntityLabels.TryLoadCache(index.Root);
             Application.Current.Dispatcher.Invoke(() =>
             {
                 _index = index;
@@ -174,9 +188,56 @@ public sealed class MainViewModel : ObservableObject
                 StatusText = $"{index.EntityCount:N0} entities, {index.TableCount:N0} tables found.";
                 if (hadCache) StatusText += "  Search index loaded from cache.";
                 else StartIndexing(force: false);
+
+                _labels = labels;
+                if (labels == null) StartLabelScan();
                 RefreshResults();
             });
         });
+    }
+
+    /// <summary>
+    /// Builds the en-US label-file map in the background (reads every label file descriptor: seconds), saves it,
+    /// then gives the open entity its label text. On Re-index the previous map stays in use until the new one is ready.
+    /// </summary>
+    private void StartLabelScan()
+    {
+        if (_index == null) return;
+
+        _labelCts?.Cancel();
+        var cts = _labelCts = new CancellationTokenSource();
+        var root = _index.Root;
+
+        Task.Run(() =>
+        {
+            LabelResolver? labels = null;
+            try { labels = EntityLabels.ScanAndCache(root); }
+            catch { /* labels stay unresolved: the reference alone is shown */ }
+
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (cts.IsCancellationRequested || _index == null ||
+                    !string.Equals(_index.Root, root, StringComparison.OrdinalIgnoreCase))
+                    return;   // superseded by another scan or another PackagesLocalDirectory
+                if (labels != null) _labels = labels;
+                RefreshEntityLabel();
+            });
+        });
+    }
+
+    /// <summary>"Entity (label)" for the tree's entity node, or the name alone when it has no label.</summary>
+    private string EntityTitle(EntityInfo entity)
+    {
+        var label = EntityLabels.Describe(entity, _labels);
+        return label == null ? entity.Name : $"{entity.Name} ({label})";
+    }
+
+    /// <summary>Updates the open entity's label in the tree and the SQL header, keeping the tree's state.</summary>
+    private void RefreshEntityLabel()
+    {
+        if (_currentEntity == null || Tree.Count == 0) return;
+        Tree[0].Text = EntityTitle(_currentEntity);
+        RegenerateSql();
     }
 
     private void StartIndexing(bool force)
@@ -271,7 +332,8 @@ public sealed class MainViewModel : ObservableObject
     private void RegenerateSql()
     {
         if (_currentEntity == null || _sql == null) return;
-        GeneratedSql = _sql.Generate(_currentEntity, BuildEffectiveDisabledSet());
+        GeneratedSql = _sql.Generate(_currentEntity, BuildEffectiveDisabledSet(),
+            EntityLabels.Describe(_currentEntity, _labels));
     }
 
     // ---- Tree ----------------------------------------------------------------------------------
@@ -285,7 +347,7 @@ public sealed class MainViewModel : ObservableObject
 
         var root = new TreeNodeViewModel
         {
-            Text = entity.Name,
+            Text = EntityTitle(entity),
             Foreground = entity.IsReadOnly ? TreeNodeViewModel.Red : TreeNodeViewModel.Accent,
             ToolTip = $"{entity.Package} / {entity.Model}",
         };
