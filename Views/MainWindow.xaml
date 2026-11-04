@@ -3,14 +3,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:D365EntitySqlGenerator.ViewModels"
         xmlns:views="clr-namespace:D365EntitySqlGenerator.Views"
+        xmlns:conv="clr-namespace:D365EntitySqlGenerator.Converters"
         Title="D365 Entity → SQL Generator" Height="760" Width="1200"
         Background="{StaticResource WindowBrush}"
         TextElement.Foreground="{StaticResource FgBrush}"
-        TextElement.FontFamily="Segoe UI" TextElement.FontSize="12"
+        TextElement.FontFamily="Segoe UI"
+        FontSize="{Binding FontSize}"
         UseLayoutRounding="True">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <conv:ScaleConverter x:Key="Scale" />
 
         <HierarchicalDataTemplate DataType="{x:Type vm:TreeNodeViewModel}" ItemsSource="{Binding Children}">
             <StackPanel Orientation="Horizontal" Opacity="{Binding Opacity}">
@@ -26,7 +29,11 @@
         <DataTemplate x:Key="FacetItem">
             <StackPanel Margin="1">
                 <TextBlock Text="{Binding EntityName}" />
-                <TextBlock Foreground="{StaticResource FgMutedBrush}" FontSize="10">
+                <!-- 10/12 of the window font, read from the owning ComboBox: the item's DataContext is the entry, and in the
+                     open list the template lives in a popup, outside the window's visual tree -->
+                <TextBlock Foreground="{StaticResource FgMutedBrush}"
+                           FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ComboBox},
+                                      Converter={StaticResource Scale}, ConverterParameter=0.8333}">
                     <Run Text="{Binding Package, Mode=OneWay}" />
                     <Run Text="  ·  " />
                     <Run Text="{Binding Model, Mode=OneWay}" />
@@ -50,14 +57,21 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0" Content="Browse…" Command="{Binding BrowseFolderCommand}" MinWidth="80" />
             <Button Grid.Column="1" Content="Re-index" Command="{Binding RefreshIndexCommand}"
                     Margin="6,0,0,0" MinWidth="80" />
-            <TextBlock Grid.Column="2" Text="Packages directory:" VerticalAlignment="Center"
+            <TextBlock Grid.Column="2" Text="Font" VerticalAlignment="Center"
+                       Margin="14,0,4,0" Foreground="{StaticResource FgMutedBrush}" />
+            <TextBox Grid.Column="3" Text="{Binding FontScaleText, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                     Width="44" VerticalAlignment="Center"
+                     ToolTip="Multiplies the font size of the whole window. 1 is WPF's default size; saved for the next launch." />
+            <TextBlock Grid.Column="4" Text="Packages directory:" VerticalAlignment="Center"
                        Margin="14,0,8,0" Foreground="{StaticResource FgMutedBrush}" />
-            <TextBlock Grid.Column="3" Text="{Binding PackagesDirectory}" VerticalAlignment="Center"
+            <TextBlock Grid.Column="5" Text="{Binding PackagesDirectory}" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" ToolTip="{Binding PackagesDirectory}" />
         </Grid>
 
@@ -88,17 +102,17 @@
                 </Grid>
 
                 <StackPanel Grid.Row="1" Margin="0,6,0,0">
-                    <TextBlock Text="By entity name" Foreground="{StaticResource FgMutedBrush}" FontSize="10" />
+                    <TextBlock Text="By entity name" Foreground="{StaticResource FgMutedBrush}" FontSize="{Binding FontSize, Converter={StaticResource Scale}, ConverterParameter=0.8333}" />
                     <ComboBox ItemsSource="{Binding ByNameResults}" ItemTemplate="{StaticResource FacetItem}"
                               IsEnabled="{Binding SearchActive}"
                               SelectedItem="{Binding SelectedByName, Mode=TwoWay}" MaxDropDownHeight="320" Margin="0,1,0,0" />
 
-                    <TextBlock Text="By root datasource" Foreground="{StaticResource FgMutedBrush}" FontSize="10" Margin="0,6,0,0" />
+                    <TextBlock Text="By root datasource" Foreground="{StaticResource FgMutedBrush}" FontSize="{Binding FontSize, Converter={StaticResource Scale}, ConverterParameter=0.8333}" Margin="0,6,0,0" />
                     <ComboBox ItemsSource="{Binding ByRootResults}" ItemTemplate="{StaticResource FacetItem}"
                               IsEnabled="{Binding SearchActive}"
                               SelectedItem="{Binding SelectedByRoot, Mode=TwoWay}" MaxDropDownHeight="320" Margin="0,1,0,0" />
 
-                    <TextBlock Text="By datasource under root" Foreground="{StaticResource FgMutedBrush}" FontSize="10" Margin="0,6,0,0" />
+                    <TextBlock Text="By datasource under root" Foreground="{StaticResource FgMutedBrush}" FontSize="{Binding FontSize, Converter={StaticResource Scale}, ConverterParameter=0.8333}" Margin="0,6,0,0" />
                     <ComboBox ItemsSource="{Binding ByDataSourceResults}" ItemTemplate="{StaticResource FacetItem}"
                               IsEnabled="{Binding SearchActive}"
                               SelectedItem="{Binding SelectedByDataSource, Mode=TwoWay}" MaxDropDownHeight="320" Margin="0,1,0,0" />
@@ -163,6 +177,7 @@
                         <RichTextBox x:Name="SqlBox" IsReadOnly="True" IsDocumentEnabled="True"
                                      IsInactiveSelectionHighlightEnabled="True"
                                      views:SqlHighlighter.Text="{Binding GeneratedSql}"
+                                     FontSize="{Binding FontSize, Converter={StaticResource Scale}, ConverterParameter=1.0417}"
                                      Background="{StaticResource InputBrush}" Foreground="{StaticResource FgBrush}"
                                      SelectionBrush="#66FFD54A" SelectionOpacity="0.7"
                                      BorderThickness="0" Padding="6"

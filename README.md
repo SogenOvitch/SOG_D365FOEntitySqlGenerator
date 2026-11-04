@@ -33,6 +33,7 @@ It was built to speed up **data migrations into D365** — instead of opening an
 - **Datasource filters in the tree.** A datasource that carries query ranges or date-effectivity shows a non-checkable, expandable **Filters** subnode listing each filter (e.g. `EmploymentType = Employee`, `@DateExecution BETWEEN ValidFrom AND ValidTo`).
 - **Toggle datasources** on/off with checkboxes: a disabled datasource (and its children) is dimmed in the tree and dropped from the generated SQL, which regenerates instantly.
 - **SQL pane** with syntax highlighting, **Ctrl+F** find (with match count and highlight), **Copy** and **Save as** (`.sql`, defaulting to the entity name).
+- **Font multiplier** in the top bar (default `1.2`, `1` = WPF's normal size, from 0.5 to 4): scales every text of the window, the SQL editor included, and is remembered between launches.
 - **Dark theme.**
 
 ---
@@ -103,7 +104,7 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 ## Where settings live
 
-- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory`.
+- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory` and font multiplier (`FontScale`).
 - `%AppData%\D365EntitySqlGenerator\index-cache.json` — the cached datasource search index (keyed to the packages path; use **Re-index** to rebuild it).
 - `%AppData%\D365EntitySqlGenerator\label-cache.json` — which en-US label file each label file id points to, so the scan of every label file descriptor (a few seconds) only runs once. Keyed to the packages path; **Re-index** rebuilds it too. Label texts themselves are read fresh from the label files at each launch.
 
@@ -111,6 +112,7 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 ```
 D365EntitySqlGenerator/
+├─ Converters/   the font-scale converter
 ├─ Models/       the search index entry
 ├─ Services/     metadata index + search cache, label cache, join & editability resolvers, SQL generator
 ├─ ViewModels/   MVVM (main view model, tree nodes)

@@ -6,6 +6,9 @@ namespace D365EntitySqlGenerator.Services;
 public sealed class AppSettings
 {
     public string? PackagesLocalDirectory { get; set; }
+
+    /// <summary>Font multiplier of the whole window (1 = WPF's 12 pt). Also the value for a settings file without it.</summary>
+    public double FontScale { get; set; } = 1.2;
 }
 
 /// <summary>Persists app settings to %AppData%\D365EntitySqlGenerator\settings.json.</summary>

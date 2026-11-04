@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
@@ -13,6 +14,10 @@ namespace D365EntitySqlGenerator.ViewModels;
 public sealed class MainViewModel : ObservableObject
 {
     private const int MaxResults = 300;
+
+    /// <summary>WPF renders at 12 by default; the font multiplier is applied to that.</summary>
+    private const double BaseFontSize = 12;
+    private const double MinFontScale = 0.5, MaxFontScale = 4.0;
 
     private readonly SettingsStore _settingsStore = new();
     private readonly AppSettings _settings;
@@ -36,6 +41,8 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel()
     {
         _settings = _settingsStore.Load();
+        _fontScale = Math.Clamp(_settings.FontScale, MinFontScale, MaxFontScale);
+        _fontScaleText = _fontScale.ToString(CultureInfo.InvariantCulture);
         BrowseFolderCommand = new RelayCommand(BrowseFolder);
         RefreshIndexCommand = new RelayCommand(() =>
         {
@@ -63,6 +70,38 @@ public sealed class MainViewModel : ObservableObject
 
     private string _packagesDirectory = "(not set)";
     public string PackagesDirectory { get => _packagesDirectory; set => Set(ref _packagesDirectory, value); }
+
+    private double _fontScale;
+    private string _fontScaleText;
+
+    /// <summary>
+    /// Font multiplier for the whole window, typed by the user. Applied to the window font size, which everything
+    /// else inherits; saved to settings.json so the next launch opens at the same size.
+    /// </summary>
+    public string FontScaleText
+    {
+        get => _fontScaleText;
+        set
+        {
+            if (!Set(ref _fontScaleText, value)) return;
+
+            // Accept both decimal separators: the box is typed into, not parsed from a file.
+            if (!double.TryParse((value ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var scale))
+                return;
+
+            // Keep it usable: far enough either way to matter, not far enough to lose the window.
+            scale = Math.Clamp(scale, MinFontScale, MaxFontScale);
+            if (scale == _fontScale) return;
+
+            _fontScale = scale;
+            Raise(nameof(FontSize));
+            _settings.FontScale = scale;
+            _settingsStore.Save(_settings);
+        }
+    }
+
+    public double FontSize => BaseFontSize * _fontScale;
 
     private bool _syncingFacets;
 

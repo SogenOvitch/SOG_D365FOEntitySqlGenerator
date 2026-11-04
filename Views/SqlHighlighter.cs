@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,16 +48,22 @@ public static class SqlHighlighter
     public static void SetText(DependencyObject o, string value) => o.SetValue(TextProperty, value);
     public static string GetText(DependencyObject o) => (string)o.GetValue(TextProperty);
 
+    // Remembers that a RichTextBox already refits its page when its font size changes (hooked once).
+    private static readonly DependencyProperty IsFontSizeHookedProperty = DependencyProperty.RegisterAttached(
+        "IsFontSizeHooked", typeof(bool), typeof(SqlHighlighter), new PropertyMetadata(false));
+
+    private static readonly DependencyPropertyDescriptor FontSizeDescriptor =
+        DependencyPropertyDescriptor.FromProperty(Control.FontSizeProperty, typeof(RichTextBox));
+
     private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not RichTextBox rtb) return;
         var text = e.NewValue as string ?? "";
 
-        const double fontSize = 12.5;
+        // No FontSize on the document: it inherits the RichTextBox's, which follows the font multiplier.
         var doc = new FlowDocument
         {
             FontFamily = new FontFamily("Consolas"),
-            FontSize = fontSize,
             PagePadding = new Thickness(0),
         };
         var para = new Paragraph { Margin = new Thickness(0) };
@@ -70,12 +77,26 @@ public static class SqlHighlighter
             para.Inlines.Add(new LineBreak());
         }
 
-        // Size the page to the longest line so the horizontal scrollbar matches the content
-        // (Consolas glyph advance ≈ 0.55·em) rather than extending far past it.
-        doc.PageWidth = maxLen * fontSize * 0.55 + 24;
-
         doc.Blocks.Add(para);
+        doc.Tag = maxLen;
         rtb.Document = doc;
+        FitPageWidth(rtb);
+
+        if (!(bool)rtb.GetValue(IsFontSizeHookedProperty))
+        {
+            rtb.SetValue(IsFontSizeHookedProperty, true);
+            FontSizeDescriptor.AddValueChanged(rtb, (s, _) => FitPageWidth((RichTextBox)s!));
+        }
+    }
+
+    /// <summary>
+    /// Sizes the page to the longest line at the current font size, so the horizontal scrollbar matches the content
+    /// (Consolas glyph advance ≈ 0.55·em) rather than extending far past it or cutting it short.
+    /// </summary>
+    private static void FitPageWidth(RichTextBox rtb)
+    {
+        if (rtb.Document?.Tag is int maxLen)
+            rtb.Document.PageWidth = maxLen * rtb.FontSize * 0.55 + 24;
     }
 
     private static void AppendLine(Paragraph para, string line)
