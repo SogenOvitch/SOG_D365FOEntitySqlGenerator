@@ -9,6 +9,9 @@ public sealed class AppSettings
 
     /// <summary>Font multiplier of the whole window (1 = WPF's 12 pt). Also the value for a settings file without it.</summary>
     public double FontScale { get; set; } = 1.2;
+
+    /// <summary>Levels of nested entities read to check fields of read-only nested datasources (0 = none).</summary>
+    public int NestedEntityLevels { get; set; } = 1;
 }
 
 /// <summary>Persists app settings to %AppData%\D365EntitySqlGenerator\settings.json.</summary>

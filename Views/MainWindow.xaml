@@ -59,6 +59,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0" Content="Browse…" Command="{Binding BrowseFolderCommand}" MinWidth="80" />
@@ -69,9 +71,14 @@
             <TextBox Grid.Column="3" Text="{Binding FontScaleText, UpdateSourceTrigger=PropertyChanged, Delay=400}"
                      Width="44" VerticalAlignment="Center"
                      ToolTip="Multiplies the font size of the whole window. 1 is WPF's default size; saved for the next launch." />
-            <TextBlock Grid.Column="4" Text="Packages directory:" VerticalAlignment="Center"
+            <TextBlock Grid.Column="4" Text="Nested levels" VerticalAlignment="Center"
+                       Margin="14,0,4,0" Foreground="{StaticResource FgMutedBrush}" />
+            <TextBox Grid.Column="5" Text="{Binding NestedLevelsText, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                     Width="36" VerticalAlignment="Center"
+                     ToolTip="Levels of nested entities read to check whether a field of a read-only nested datasource can be imported (0 to 9, 0 = none). Saved for the next launch." />
+            <TextBlock Grid.Column="6" Text="Packages directory:" VerticalAlignment="Center"
                        Margin="14,0,8,0" Foreground="{StaticResource FgMutedBrush}" />
-            <TextBlock Grid.Column="5" Text="{Binding PackagesDirectory}" VerticalAlignment="Center"
+            <TextBlock Grid.Column="7" Text="{Binding PackagesDirectory}" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" ToolTip="{Binding PackagesDirectory}" />
         </Grid>
 

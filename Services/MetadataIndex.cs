@@ -28,7 +28,9 @@ public sealed class MetadataIndex
 
     /// <summary>Fast pass: build the entity/table file maps (path enumeration only).</summary>
     public void BuildFileMaps() =>
-        Elements = MetadataElementIndex.Build(Root, AxElementTypes.DataEntityView, AxElementTypes.Table);
+        Elements = MetadataElementIndex.Build(Root, AxElementTypes.DataEntityView, AxElementTypes.Table,
+            AxElementTypes.Enum, AxElementTypes.EnumExtension, AxElementTypes.Edt, AxElementTypes.TableExtension,
+            AxElementTypes.View, AxElementTypes.Query, AxElementTypes.Class);
 
     public string? EntityFile(string name) => Elements?.FindFile(AxElementTypes.DataEntityView, name);
 

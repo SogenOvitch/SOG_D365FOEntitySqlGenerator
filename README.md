@@ -21,14 +21,17 @@ It was built to speed up **data migrations into D365** — instead of opening an
 - **Entity label.** The entity node and the SQL header (`-- Label   :`) show the entity's label reference and its en-US text, e.g. `CustCustomerV3Entity (@AccountsReceivable:CustCustomerV3EntityLabel = Customers V3)`, legacy ids (`@SYS4006424`) included. A label that is plain text is shown as is, a reference missing from its label file as `= <label not found>`. Resolution comes from the [`D365KnowledgeBase.Labels`](https://www.nuget.org/packages/D365KnowledgeBase.Labels) package.
 - **Generated `SELECT`** with:
   - Datasource **aliases = entity datasource names** (so multiple datasources over the same table stay distinct).
-  - **Joins** resolved from the entity query — explicit field pairs, named table relations, and `RelatedTableRole` matches; `JoinMode` mapped to `INNER JOIN` / `LEFT JOIN`.
-  - **`DataAreaId`** woven into joins and the root `WHERE` for company-specific tables (`SaveDataPerCompany`), skipped for global tables.
-  - **Datasource ranges** (e.g. `EmploymentType = 'Employee'`) added to the relevant `ON` / `WHERE`.
+  - **Joins** resolved from the entity query the way the platform's own SQL views show: explicit field pairs, then the table relation, base tables included. Without `UseRelations` the named relation is looked up on the parent's side first, then the child's, then by `RelatedTableRole`; with `UseRelations` (also when the datasource has no relation at all) the child's relation to its parent is used. A relation picked by table where a name matched nothing, or among several candidates, is flagged `(verify)`. Checked against the entity views of a devbox: 98.6% of the joins match. `JoinMode` mapped to `INNER JOIN` / `LEFT JOIN`.
+  - **`DataAreaId`** woven into joins and the root `WHERE` for company-specific tables (`SaveDataPerCompany`), nested entities and views, skipped for global ones. Under a global root, a joined table links to its nearest company-specific parent, else to `@DataAreaId`; a nested entity or view with no company-specific parent is read across companies, as the entity's SQL view does.
+  - **Physical SQL names.** A field named after a keyword uses its real column (`Plan` → `Plan_`, `Comment` → `Comment_`), an output alias T-SQL reserves is bracketed (`AS [Key]`), and `TableId`, which is not a SQL column, becomes `InstanceRelationType` on inheritance tables or an `@TableId_<Table>` variable elsewhere.
+  - **Datasource ranges** added to the relevant `ON` / `WHERE`, translated from X++ range syntax and typed by the field: lists (`A, B` → `IN`, `!A, !B` → `NOT IN`), `a..b` → `BETWEEN`, `>a`, `abc*` → `LIKE`, `""` → `= ''`, `!""` → `<> ''`, dates, and enum values written by name or label. A range in parentheses is either an X++ boolean expression (`(A.Field == 0) || (B.Field != "")` → SQL) or a call to a helper method, which is evaluated when its body is a single static return (`SysQuery::value(tableNum(X))`, `strFmt`, `enum2int`...); table and field ids become `@TableId_<Table>` / `@FieldId_<Table>_<Field>` header variables. `lessThanUtcNow()`, `lessThanDate(n)` and the like compare with `@DateExecution`. Anything that needs the X++ runtime (lists, sets, parameters, queries) stays as a comment.
   - **Date-effectivity**: `ApplyDateFilter` datasources get `@DateExecution BETWEEN ValidFrom AND ValidTo`.
   - **Fields grouped by datasource**, in tree order, indented by depth, entity field order preserved, blank line between groups.
   - **Computed / view-method fields** flagged and pushed to the end (`NULL AS …`).
+  - **Root system fields** last, all `RDD_`: `CreatedDateTime` / `ModifiedDateTime` when the root table or one of its base tables keeps them, then `RecId` as the very last field (root tables only, not views or nested entities).
+  - **Derived tables.** A table that extends another has no SQL table, so `FROM` / `JOIN` target the root of its hierarchy, keeping the datasource alias, and filter on `InstanceRelationType` (`IN (...)` for an intermediate or abstract table). Table ids differ per environment: the header lists each `@TableId_<Table>` the script uses as a commented `DECLARE` to fill in.
   - **Primary-key row index.** The whole query is wrapped in an outer `SELECT` that adds `ROW_NUMBER() OVER (PARTITION BY <key> ORDER BY <key>) AS RDD_INDEX_DISTINCT` as the first column (from the entity's `PrimaryKey`), followed by `*`. See [Primary-key row index](#primary-key-row-index).
-- **Import annotations.** Fields not importable on create are prefixed **`RDD_`** with a parenthetical reason. A field is flagged when `AllowEditOnCreate = No` in **any** of three places — entity field, staging table field, target (backing) table field — or when its datasource / the entity is read-only.
+- **Import annotations.** Fields not importable on create are prefixed **`RDD_`** with a parenthetical reason. A field is flagged when `AllowEditOnCreate = No` in **any** of three places — entity field, staging table field, target (backing) table field or one of its base tables — or when the entity is read-only. An explicit `AllowEditOnCreate = Yes` on the entity or staging field overrides the levels below it, and a field of a read-only datasource stays importable when its table authorizes it, or its nested entity within the **Nested levels** set in the top bar (default `1`, `0` = none); both keep the restriction as an end-of-line comment, without the prefix. An explicit `Yes` over a table `No` on a writable datasource also gets `verify: no skipDataSourceValidateField` when the entity's own code doesn't skip that validation, because the import can then still reject a non-default value.
 - **Tree signalling.** Red nodes for read-only entities, read-only datasources, and entities not enabled for data management (no staging table).
 - **Datasource filters in the tree.** A datasource that carries query ranges or date-effectivity shows a non-checkable, expandable **Filters** subnode listing each filter (e.g. `EmploymentType = Employee`, `@DateExecution BETWEEN ValidFrom AND ValidTo`).
 - **Toggle datasources** on/off with checkboxes: a disabled datasource (and its children) is dimmed in the tree and dropped from the generated SQL, which regenerates instantly.
@@ -104,9 +107,10 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 ## Where settings live
 
-- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory` and font multiplier (`FontScale`).
+- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory`, font multiplier (`FontScale`) and nested levels (`NestedEntityLevels`).
 - `%AppData%\D365EntitySqlGenerator\index-cache.json` — the cached datasource search index (keyed to the packages path; use **Re-index** to rebuild it).
 - `%AppData%\D365EntitySqlGenerator\label-cache.json` — which en-US label file each label file id points to, so the scan of every label file descriptor (a few seconds) only runs once. Keyed to the packages path; **Re-index** rebuilds it too. Label texts themselves are read fresh from the label files at each launch.
+- `%AppData%\D365EntitySqlGenerator\inheritance-cache.json` — the table inheritance hierarchies, so the scan of every table only runs once. Keyed to the packages path; **Re-index** rebuilds it too.
 
 ## Project layout
 
@@ -114,7 +118,7 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 D365EntitySqlGenerator/
 ├─ Converters/   the font-scale converter
 ├─ Models/       the search index entry
-├─ Services/     metadata index + search cache, label cache, join & editability resolvers, SQL generator
+├─ Services/     metadata index + search cache, label and inheritance caches, SQL names, join & editability resolvers, SQL generator
 ├─ ViewModels/   MVVM (main view model, tree nodes)
 ├─ Views/        MainWindow, SQL highlighter
 └─ Themes/       dark theme resource dictionary
@@ -130,8 +134,10 @@ the search index, the caches, the SQL, the `RDD_` editability rules, how a label
 ## Limitations / notes
 
 - Generated table names are AOT names; repoint the `FROM` side to your source for anything that differs.
-- Enum range values are emitted as string literals (e.g. `'Employee'`); map them to the stored integer for your source database.
-- Named relations resolved by the table-pair fallback are marked `(verify)`; a small tail of table-inheritance joins are left as `-- TODO`.
+- Enum values in joins and ranges are written as integers with an end-of-line comment naming them (`= 1  -- NoYes::Yes`). The integers of an **extensible** enum differ per environment, so the header lists each `@Enum_<Enum>_<Value>` as a commented `DECLARE` to fill in from `ENUMVALUETABLE`.
+- Table and field ids differ per environment: fill the header's `@TableId_<Table>` from `TABLEIDTABLE` and `@FieldId_<Table>_<Field>` from `SQLDICTIONARY`.
+- On a system table with no metadata (e.g. `UserInfo`) a range word is compared as text; a negated one stays a comment.
+- Named relations resolved by the table-pair fallback are marked `(verify)`; a join with no key link stays visible as `ON 1 = 1 -- TODO`, because it multiplies rows.
 - Table **extensions** and full **entity recursion** are not currently merged/expanded (nested entities are kept opaque by design).
 
 ## License

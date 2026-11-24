@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>WPF renders at 12 by default; the font multiplier is applied to that.</summary>
     private const double BaseFontSize = 12;
     private const double MinFontScale = 0.5, MaxFontScale = 4.0;
+    private const int MaxNestedLevels = 9;
 
     private readonly SettingsStore _settingsStore = new();
     private readonly AppSettings _settings;
@@ -31,6 +32,7 @@ public sealed class MainViewModel : ObservableObject
     // its label reference alone.
     private LabelResolver? _labels;
     private CancellationTokenSource? _labelCts;
+    private CancellationTokenSource? _inheritanceCts;
 
     private EntityInfo? _currentEntity;
     private readonly HashSet<string> _disabledExplicit = new(StringComparer.OrdinalIgnoreCase);
@@ -43,11 +45,14 @@ public sealed class MainViewModel : ObservableObject
         _settings = _settingsStore.Load();
         _fontScale = Math.Clamp(_settings.FontScale, MinFontScale, MaxFontScale);
         _fontScaleText = _fontScale.ToString(CultureInfo.InvariantCulture);
+        _nestedLevels = Math.Clamp(_settings.NestedEntityLevels, 0, MaxNestedLevels);
+        _nestedLevelsText = _nestedLevels.ToString(CultureInfo.InvariantCulture);
         BrowseFolderCommand = new RelayCommand(BrowseFolder);
         RefreshIndexCommand = new RelayCommand(() =>
         {
             StartIndexing(force: true);
             StartLabelScan();
+            StartInheritanceScan();
         }, () => _index != null);
         CopySqlCommand = new RelayCommand(CopySql, () => HasSql);
         SaveSqlCommand = new RelayCommand(SaveSql, () => HasSql);
@@ -102,6 +107,31 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public double FontSize => BaseFontSize * _fontScale;
+
+    private int _nestedLevels;
+    private string _nestedLevelsText;
+
+    /// <summary>
+    /// How many levels of nested entities are read to check fields of read-only nested datasources, typed by the user.
+    /// Saved to settings.json; the open entity's SQL is regenerated.
+    /// </summary>
+    public string NestedLevelsText
+    {
+        get => _nestedLevelsText;
+        set
+        {
+            if (!Set(ref _nestedLevelsText, value)) return;
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var levels)) return;
+
+            levels = Math.Clamp(levels, 0, MaxNestedLevels);
+            if (levels == _nestedLevels) return;
+
+            _nestedLevels = levels;
+            _settings.NestedEntityLevels = levels;
+            _settingsStore.Save(_settings);
+            RegenerateSql();
+        }
+    }
 
     private bool _syncingFacets;
 
@@ -211,6 +241,7 @@ public sealed class MainViewModel : ObservableObject
         GeneratedSql = "";
 
         _labelCts?.Cancel();
+        _inheritanceCts?.Cancel();
         _labels = null;
 
         var index = new MetadataIndex(PackagesDirectory);
@@ -219,11 +250,14 @@ public sealed class MainViewModel : ObservableObject
             index.BuildFileMaps();
             var hadCache = index.TryLoadCache();
             var labels = EntityLabels.TryLoadCache(index.Root);
+            // The FROM of a derived table depends on it, so it is ready before an entity can be opened.
+            var inheritance = TableInheritanceCache.TryLoad(index.Root)
+                              ?? TableInheritanceCache.ScanAndSave(index.Elements!);
             Application.Current.Dispatcher.Invoke(() =>
             {
                 _index = index;
                 _meta = new EntityLoader(index.Elements!);
-                _sql = new SqlGenerator(_meta);
+                _sql = new SqlGenerator(_meta, inheritance);
                 StatusText = $"{index.EntityCount:N0} entities, {index.TableCount:N0} tables found.";
                 if (hadCache) StatusText += "  Search index loaded from cache.";
                 else StartIndexing(force: false);
@@ -260,6 +294,32 @@ public sealed class MainViewModel : ObservableObject
                     return;   // superseded by another scan or another PackagesLocalDirectory
                 if (labels != null) _labels = labels;
                 RefreshEntityLabel();
+            });
+        });
+    }
+
+    /// <summary>Re-index: rebuilds the table inheritance map in the background; the previous one stays in use until then.</summary>
+    private void StartInheritanceScan()
+    {
+        if (_index?.Elements == null || _meta == null) return;
+
+        _inheritanceCts?.Cancel();
+        var cts = _inheritanceCts = new CancellationTokenSource();
+        var index = _index;
+        var meta = _meta;
+
+        Task.Run(() =>
+        {
+            TableInheritanceMap? map = null;
+            try { map = TableInheritanceCache.ScanAndSave(index.Elements!); }
+            catch { /* keep the current map */ }
+
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (map == null || cts.IsCancellationRequested || !ReferenceEquals(_index, index))
+                    return;   // superseded by another scan or another PackagesLocalDirectory
+                _sql = new SqlGenerator(meta, map);
+                RegenerateSql();
             });
         });
     }
@@ -368,11 +428,15 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The text of a label reference, once the labels are loaded.</summary>
+    private string? LabelText(string reference) =>
+        _labels != null && _labels.TryResolve(reference, out var text) ? text : null;
+
     private void RegenerateSql()
     {
         if (_currentEntity == null || _sql == null) return;
         GeneratedSql = _sql.Generate(_currentEntity, BuildEffectiveDisabledSet(),
-            EntityLabels.Describe(_currentEntity, _labels));
+            EntityLabels.Describe(_currentEntity, _labels), _nestedLevels, LabelText);
     }
 
     // ---- Tree ----------------------------------------------------------------------------------
