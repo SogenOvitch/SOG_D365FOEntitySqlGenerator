@@ -54,11 +54,12 @@ dotnet build
 dotnet run --project D365EntitySqlGenerator
 ```
 
-Or produce a self-contained/framework-dependent build:
+Or build the portable version: `.\publish.ps1` writes `publish\single\D365EntitySqlGenerator.exe`, one
+self-contained file (win-x64) that runs without .NET installed, plus the same as a zipped folder for machines that
+block programs unpacking to `%TEMP%`.
 
-```bash
-dotnet publish -c Release
-```
+The dark theme, the settings file and the window placement come from the
+[WpfKit](https://www.nuget.org/packages/WpfKit) package, shared with the author's other WPF tools.
 
 ## Usage
 
@@ -107,7 +108,7 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 
 ## Where settings live
 
-- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory`, font multiplier (`FontScale`) and nested levels (`NestedEntityLevels`).
+- `%AppData%\D365EntitySqlGenerator\settings.json` — the remembered `PackagesLocalDirectory`, font multiplier (`FontScale`), nested levels (`NestedEntityLevels`) and the window's size, position and maximized state (`Window`; a monitor that is gone opens it centred).
 - `%AppData%\D365EntitySqlGenerator\index-cache.json` — the cached datasource search index (keyed to the packages path; use **Re-index** to rebuild it).
 - `%AppData%\D365EntitySqlGenerator\label-cache.json` — which en-US label file each label file id points to, so the scan of every label file descriptor (a few seconds) only runs once. Keyed to the packages path; **Re-index** rebuilds it too. Label texts themselves are read fresh from the label files at each launch.
 - `%AppData%\D365EntitySqlGenerator\inheritance-cache.json` — the table inheritance hierarchies, so the scan of every table only runs once. Keyed to the packages path; **Re-index** rebuilds it too.
@@ -118,11 +119,12 @@ The key fields come from the entity's `PrimaryKey` → `AxDataEntityViewKey` →
 D365EntitySqlGenerator/
 ├─ Converters/   the font-scale converter
 ├─ Models/       the search index entry
-├─ Services/     metadata index + search cache, label and inheritance caches, SQL names, join & editability resolvers, SQL generator
+├─ Services/     settings, metadata index + search cache, label and inheritance caches, SQL names, join & editability resolvers, SQL generator
 ├─ ViewModels/   MVVM (main view model, tree nodes)
-├─ Views/        MainWindow, SQL highlighter
-└─ Themes/       dark theme resource dictionary
+└─ Views/        MainWindow, SQL highlighter
 ```
+
+The dark theme comes from the [WpfKit](https://www.nuget.org/packages/WpfKit) package.
 
 The metadata model and its reading — `AxTable` and `AxDataEntityView` parsers, the name → file index, the lookup that
 finds the table relation behind a named join, the label text of a reference — come from the NuGet packages

@@ -8,6 +8,7 @@ using D365EntitySqlGenerator.Models;
 using D365EntitySqlGenerator.Services;
 using D365KnowledgeBase.Labels;
 using D365KnowledgeBase.Metadata;
+using WpfKit.Settings;
 
 namespace D365EntitySqlGenerator.ViewModels;
 
@@ -20,8 +21,11 @@ public sealed class MainViewModel : ObservableObject
     private const double MinFontScale = 0.5, MaxFontScale = 4.0;
     private const int MaxNestedLevels = 9;
 
-    private readonly SettingsStore _settingsStore = new();
+    private readonly JsonSettingsStore<AppSettings> _settingsStore = AppSettings.Open();
     private readonly AppSettings _settings;
+
+    /// <summary>The settings file, shared with the window that keeps its placement there.</summary>
+    internal JsonSettingsStore<AppSettings> SettingsStore => _settingsStore;
 
     private MetadataIndex? _index;
     private EntityLoader? _meta;
@@ -42,7 +46,7 @@ public sealed class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        _settings = _settingsStore.Load();
+        _settings = _settingsStore.Settings;
         _fontScale = Math.Clamp(_settings.FontScale, MinFontScale, MaxFontScale);
         _fontScaleText = _fontScale.ToString(CultureInfo.InvariantCulture);
         _nestedLevels = Math.Clamp(_settings.NestedEntityLevels, 0, MaxNestedLevels);
@@ -102,7 +106,7 @@ public sealed class MainViewModel : ObservableObject
             _fontScale = scale;
             Raise(nameof(FontSize));
             _settings.FontScale = scale;
-            _settingsStore.Save(_settings);
+            _settingsStore.Save();
         }
     }
 
@@ -128,7 +132,7 @@ public sealed class MainViewModel : ObservableObject
 
             _nestedLevels = levels;
             _settings.NestedEntityLevels = levels;
-            _settingsStore.Save(_settings);
+            _settingsStore.Save();
             RegenerateSql();
         }
     }
@@ -228,7 +232,7 @@ public sealed class MainViewModel : ObservableObject
         {
             PackagesDirectory = dlg.FolderName;
             _settings.PackagesLocalDirectory = dlg.FolderName;
-            _settingsStore.Save(_settings);
+            _settingsStore.Save();
             InitializeIndex();
         }
     }

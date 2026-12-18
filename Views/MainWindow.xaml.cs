@@ -5,6 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using D365EntitySqlGenerator.ViewModels;
+using WpfKit.Windows;
 
 namespace D365EntitySqlGenerator.Views;
 
@@ -25,7 +26,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = new MainViewModel();
+        var viewModel = new MainViewModel();
+        DataContext = viewModel;
+        this.RememberPlacement(viewModel.SettingsStore, s => s.Window, (s, p) => s.Window = p);
 
         // Ctrl+F (ApplicationCommands.Find default gesture) opens the find bar.
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Find, (_, _) => ShowFind()));
