@@ -51,7 +51,7 @@ It was built to speed up **data migrations into D365** — instead of opening an
 
 ```bash
 dotnet build
-dotnet run --project D365EntitySqlGenerator
+dotnet run
 ```
 
 Or build the portable version: `.\publish.ps1` writes `publish\single\D365EntitySqlGenerator.exe`, one
